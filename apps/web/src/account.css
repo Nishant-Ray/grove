@@ -163,6 +163,10 @@
   .workspace-title {
     align-items: baseline;
   }
+  .jobs-shell .workspace-title,
+  .jobs-shell .workspace-title > .inline-actions {
+    flex-wrap: wrap;
+  }
   .panel-heading {
     gap: 10px;
   }
