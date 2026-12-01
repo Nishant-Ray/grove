@@ -69,13 +69,19 @@ try {
   let offer = queue.offers[0];
   let attempt = randomUUID();
   check('automatic desktop sees the workload', queue.automatic && offer?.name === 'Automatic workload');
+  const inputsBeforeStart = sql("select credits_reserved and reserve_micros > 0 from compute_jobs where name='Automatic workload'");
+  check('booking reserves credits before execution', inputsBeforeStart === 't');
   await desktop('auto_accept', offer.id, attempt);
+  const { files } = await desktop('inputs', offer.id, attempt);
+  check('desktop receives the uploaded Python file', await (await fetch(files[0].url)).text() === 'print(1)');
   check('acceptance schedules without starting billing',
     sql("select status || ':' || (started_at is null)::text from compute_jobs where name='Automatic workload'") === 'scheduled:true');
   await desktop('begin', offer.id, attempt);
   check('only desktop execution starts the clock',
     sql("select status || ':' || (started_at is not null)::text from compute_jobs where name='Automatic workload'") === 'running:true');
   await desktop('cancel', offer.id, attempt);
+  check('terminal desktop status releases the reserve',
+    sql('select sum(reserved_micros) from wallets') === '0');
 
   sql("update host_devices set specs=jsonb_set(specs,'{acceptance}','\"manual\"')");
   await renter.goto(WEB + '/#account');

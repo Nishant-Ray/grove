@@ -166,14 +166,10 @@ export default function NewJob() {
     return (
       <main className="account-shell market-shell">
         <section className="jobs-panel booked">
-          <h1>{booked.status === 'scheduled' ? 'Your job is booked.' : 'Request sent.'}</h1>
-          <p>
-            {booked.status === 'scheduled'
-              ? 'The host accepted automatically and will start your job shortly.'
-              : 'Grove Host starts the job once accepted. Hosts with automatic acceptance enabled skip approval.'}
-          </p>
-          <a className="button" href="#account">
-            Go to dashboard <ArrowRight size={16} />
+          <h1>Request sent.</h1>
+          <p>Grove Host starts the job once accepted. Hosts with automatic acceptance enabled skip approval.</p>
+          <a className="button" href={'#job/' + booked.id}>
+            View job <ArrowRight size={16} />
           </a>
         </section>
       </main>
@@ -249,7 +245,7 @@ export default function NewJob() {
         <label className="consent">
           <input type="checkbox" name="green_only" /> Only show hosts on renewable energy
         </label>
-        <button className="button" disabled={loading || !levels.length}>
+        <button className="button" disabled={loading || !!booking || !levels.length}>
           <Search size={16} /> {loading ? 'Searching…' : 'Find hosts'}
         </button>
       </form>

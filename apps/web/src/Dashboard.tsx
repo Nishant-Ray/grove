@@ -179,6 +179,9 @@ export function JobRow({
           <MessageSquare size={14} /> Messages
         </a>
       )}
+      {role === 'host' && job.desktop_job && job.status === 'requested' && (
+        <p className="job-result">Open Grove Host to accept or decline this request.</p>
+      )}
       {availableActions && (
         <div className="inline-actions job-actions">
           {availableActions.map(([action, label], i) => (
