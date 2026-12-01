@@ -143,11 +143,23 @@ export default function JobDetail({ jobId }: { jobId: string }) {
 
   useEffect(() => {
     let active = true;
-    api<Detail>('/jobs/' + jobId)
-      .then((d) => active && setDetail(d))
-      .catch((err) => active && setError(err instanceof Error ? err.message : 'Could not load this job.'));
+    let timer: number | undefined;
+    async function load() {
+      try {
+        const next = await api<Detail>('/jobs/' + jobId);
+        if (!active) return;
+        setError('');
+        setDetail(next);
+        if (next.job.desktop_job && ['requested', 'scheduled', 'running'].includes(next.job.status))
+          timer = window.setTimeout(load, 3000);
+      } catch (err) {
+        if (active) setError(err instanceof Error ? err.message : 'Could not load this job.');
+      }
+    }
+    void load();
     return () => {
       active = false;
+      window.clearTimeout(timer);
     };
   }, [jobId, reload]);
 
