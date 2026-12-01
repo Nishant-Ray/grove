@@ -193,8 +193,7 @@ export default function DeviceFields({ device }: { device: Device | null }) {
           This device runs on renewable energy
         </label>
         <p className="fine-print">
-          Grove only offers your device for jobs whose payout covers its electricity cost with a
-          margin. Your ZIP code is used for approximate distance and is never shown to renters.
+          Your ZIP code is used for approximate distance and is never shown to renters.
         </p>
       </fieldset>
       <fieldset className="spec-fields">
