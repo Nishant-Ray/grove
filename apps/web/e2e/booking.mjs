@@ -44,11 +44,15 @@ try {
   grantCredits('Rae');
   await renter.getByRole('link', { name: 'Find a host' }).click();
 
-  async function book(name) {
+  async function book(name, link) {
     await renter.getByLabel('Job name').fill(name);
-    await renter.getByLabel('Python file').setInputFiles({
-      name: 'main.py', mimeType: 'text/plain', buffer: Buffer.from('print(1)'),
-    });
+    if (link) {
+      await renter.getByLabel('Or a public Python script or notebook link').fill(link);
+    } else {
+      await renter.getByLabel('Python file').setInputFiles({
+        name: 'main.py', mimeType: 'text/plain', buffer: Buffer.from('print(1)'),
+      });
+    }
     await renter.getByRole('button', { name: 'Find hosts' }).click();
     await renter.getByRole('button', { name: 'Book', exact: true }).click();
     await renter.getByText('Request sent.').waitFor();
@@ -86,12 +90,20 @@ try {
   sql("update host_devices set specs=jsonb_set(specs,'{acceptance}','\"manual\"')");
   await renter.goto(WEB + '/#account');
   await renter.getByRole('link', { name: 'Find a host' }).click();
-  await book('Manual workload');
+  await renter.route('https://example.com/workload.ipynb', (route) => route.fulfill({
+    headers: { 'Access-Control-Allow-Origin': '*' },
+    json: { nbformat: 4, metadata: { kernelspec: { language: 'python' } },
+      cells: [{ cell_type: 'markdown', source: 'ignored' }, { cell_type: 'code', source: ['print(2)'] }] },
+  }));
+  await book('Manual workload', 'https://example.com/workload.ipynb');
   queue = await desktop('queue');
   offer = queue.offers[0];
   check('manual desktop sees the pending request', !queue.automatic && offer?.name === 'Manual workload');
   attempt = randomUUID();
   await desktop('accept', offer.id, attempt);
+  const notebook = await desktop('inputs', offer.id, attempt);
+  check('a notebook link delivers its Python cells as a script',
+    await (await fetch(notebook.files[0].url)).text() === 'print(2)');
   await desktop('begin', offer.id, attempt);
   check('desktop approval starts a manually accepted job',
     sql("select status from compute_jobs where name='Manual workload'") === 'running');

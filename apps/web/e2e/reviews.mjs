@@ -22,6 +22,7 @@ async function search(page, sort = 'price') {
   await page.goto(WEB + '/#new-job');
   await page.getByLabel('Job name').fill('Review test job');
   await page.getByText('Standard · 1.3×').waitFor();
+  await page.getByLabel('Python file').setInputFiles({ name: 'main.py', mimeType: 'text/plain', buffer: Buffer.from('print(1)') });
   await page.getByRole('button', { name: 'Find hosts' }).click();
   await page.getByText(/hosts? available/).waitFor();
   if (sort !== 'price') {
@@ -129,7 +130,7 @@ try {
   }, hugoJob);
   check('late reviews are refused by the API', late === 403, String(late));
 } catch (error) {
-  check('suite ran to the end', false, error.message.split('\n')[0]);
+  check('suite ran to the end', false, error.message);
 } finally {
   await browser.close();
 }
