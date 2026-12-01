@@ -8,11 +8,13 @@ export function Devices({
   onboarding = false,
   onFinish,
   onCancelSetup,
+  onPresenceChange,
   finishing = false,
 }: {
   onboarding?: boolean;
   onFinish?: () => void;
   onCancelSetup?: () => void;
+  onPresenceChange?: (presence: "checking" | "online" | "offline" | "unknown") => void;
   finishing?: boolean;
 } = {}) {
   const [devices, setDevices] = useState<Device[]>([]);
@@ -39,6 +41,15 @@ export function Devices({
       active = false;
     };
   }, [attempt, onboarding]);
+
+  const online = devices.some((device) => device.availability === 'available' &&
+    connections.hosts.some((host) => host.device_id === device.id && host.state === 'online'));
+  const presence = error && !loaded || connections.error ? 'unknown'
+    : !loaded || (devices.length > 0 && !connections.loaded) ? 'checking'
+    : online ? 'online' : 'offline';
+  useEffect(() => {
+    onPresenceChange?.(presence);
+  }, [onPresenceChange, presence]);
 
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();

@@ -12,7 +12,7 @@ async function host(browser, name, device) {
   await register(page, name, /Host a device/);
   await addDevice(page, device);
   await page.getByRole('button', { name: /Continue to dashboard/ }).click();
-  await page.getByText('Online: available devices can receive jobs').waitFor();
+  await page.getByText('No available desktop online', { exact: true }).waitFor();
   return page;
 }
 async function search(page, sort = 'price') {

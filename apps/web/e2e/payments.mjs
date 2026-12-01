@@ -37,7 +37,7 @@ try {
   await register(host, 'Hana', /Host a device/);
   await addDevice(host, { name: 'Lab 4090', gpu: 'rtx-4090' });
   await host.getByRole('button', { name: /Continue to dashboard/ }).click();
-  await host.getByText('Online: available devices can receive jobs').waitFor();
+  await host.getByText('No available desktop online', { exact: true }).waitFor();
 
   pairDesktop('Hana', 'payments-hana');
 
