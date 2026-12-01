@@ -34,9 +34,6 @@ async def recommendations(
         stats = {k: row.get(k) for k in ("host_rating", "host_reviews", "jobs_completed", "completion_rate")}
         p = priced(row, hours, stats)
         distance = None if row["distance_miles"] is None else dec(row["distance_miles"])
-        # Never offer a host a job whose payout does not cover its power with margin.
-        if not p["clears_floor"]:
-            continue
         if green_only and not row["green_energy"]:
             continue
         if max_miles and (distance is None or distance > max_miles):

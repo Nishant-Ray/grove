@@ -63,14 +63,14 @@ class MarketplaceTest(unittest.TestCase):
         return [c for c in self.calls if c[1] == f"/rest/v1/rpc/{name}"]
 
     # Recommendations ----------------------------------------------------------------
-    def test_recommendations_filter_by_floor_and_sort_by_price(self):
+    def test_recommendations_include_below_floor_and_sort_by_price(self):
         cheap, pricey = candidate("cheap", 0.20), candidate("pricey", 0.30)
         hot_power = candidate("hawaii", 0.10, kwh=0.41)  # payout 0.104 < floor 0.3383
         self.candidates = [pricey, hot_power, cheap]
         body = self.client.get("/api/hosts/recommendations", params={"hours": "2", "min_vram": 16}).json()
-        self.assertEqual([h["device_name"] for h in body["hosts"]], ["cheap", "pricey"])
-        self.assertEqual(body["hosts"][0]["rate_per_hr"], "0.2600")
-        self.assertEqual(body["hosts"][0]["estimate"], "0.52")
+        self.assertEqual([h["device_name"] for h in body["hosts"]], ["hawaii", "cheap", "pricey"])
+        self.assertEqual(body["hosts"][1]["rate_per_hr"], "0.2600")
+        self.assertEqual(body["hosts"][1]["estimate"], "0.52")
         self.assertNotIn("_rate", body["hosts"][0])
         kind, _, args, _ = self.rpc_calls("recommend_hosts")[-1]
         self.assertEqual(kind, "admin")
@@ -118,11 +118,11 @@ class MarketplaceTest(unittest.TestCase):
                                 "p_code_link": "https://github.com/me/repo", "p_rate": "0.3549",
                                 "p_payout": "0.2839", "p_reserve_micros": 887250})
 
-    def test_booking_rejects_hosts_below_the_floor_and_bad_input(self):
+    def test_booking_allows_hosts_below_the_floor_and_rejects_bad_input(self):
         job = {"name": "x", "host_device_id": str(uuid4()), "priority": "batch", "hours": "1"}
         self.inputs = [{**INPUTS, "usd_per_kwh": 0.41, "priority_multiplier": 1.0}]
-        self.assertEqual(self.client.post("/api/jobs", json=job).status_code, 409)
-        self.assertEqual(self.rpc_calls("create_job"), [])
+        self.assertEqual(self.client.post("/api/jobs", json=job).status_code, 201)
+        self.assertEqual(len(self.rpc_calls("create_job")), 1)
         self.inputs = [dict(INPUTS)]
         for bad in ({"code_link": "javascript:alert(1)"}, {"hours": "0"}, {"name": ""}, {"min_vram_gb": -1}):
             self.assertEqual(self.client.post("/api/jobs", json={**job, **bad}).status_code, 422, bad)
