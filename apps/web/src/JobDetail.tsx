@@ -170,7 +170,7 @@ export default function JobDetail({ jobId }: { jobId: string }) {
           <section className="jobs-panel">
             <p className="job-parties">
               {detail.role === 'renter'
-                ? `Running on ${detail.device_name}, hosted by ${detail.host_name}`
+                ? `Host device ${detail.device_name}, hosted by ${detail.host_name}`
                 : `${detail.renter_name}'s job on your ${detail.device_name}`}
             </p>
             <JobRow job={detail.job} role={detail.role} onChange={() => setReload((n) => n + 1)} detail />

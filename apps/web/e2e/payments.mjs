@@ -3,7 +3,7 @@
 // have STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET, with `stripe listen` forwarding to
 // /api/stripe/webhook. Opt-in: npm run test:e2e -- payments
 import { chromium } from 'playwright';
-import { SHOTS, WEB, addDevice, register, sql, stamp, suite } from './lib.mjs';
+import { bookLegacy, pairDesktop, SHOTS, WEB, addDevice, register, sql, stamp, suite } from './lib.mjs';
 
 // 402: booking without credits; 503: payout setup before Connect is enabled. Both are tested on purpose.
 const { check, session, shot, finish } = suite({ expectedStatuses: [402, 503] });
@@ -39,12 +39,14 @@ try {
   await host.getByRole('button', { name: /Continue to dashboard/ }).click();
   await host.getByText('Online: available devices can receive jobs').waitFor();
 
+  pairDesktop('Hana', 'payments-hana');
+
   // 1. No credits: booking is refused with a way to add credits.
   await register(renter, 'Rae', /Rent compute/);
   await renter.getByText('Job dashboard.').waitFor();
   await renter.goto(WEB + '/#new-job');
   await renter.getByLabel('Job name').fill('Paid training run');
-  await renter.getByLabel('Estimated hours').fill('2');
+  await renter.getByLabel('Python file').setInputFiles({ name: 'main.py', mimeType: 'text/plain', buffer: Buffer.from('print(1)') });
   await renter.getByText('Standard · 1.3×').waitFor();
   await renter.getByRole('button', { name: 'Find hosts' }).click();
   await renter.getByText('$0.00 in credits').waitFor();
@@ -90,15 +92,8 @@ try {
   await renter.getByText('Checkout cancelled. You were not charged.').waitFor();
   check('cancelled checkout is explained', true);
 
-  // 6. Book: the reserve is held, not charged.
-  await renter.goto(WEB + '/#new-job');
-  await renter.getByLabel('Job name').fill('Paid training run');
-  await renter.getByLabel('Estimated hours').fill('2');
-  await renter.getByText('Standard · 1.3×').waitFor();
-  await renter.getByRole('button', { name: 'Find hosts' }).click();
-  await renter.getByText('$25.00 in credits').waitFor();
-  await renter.getByRole('button', { name: 'Book', exact: true }).click();
-  await renter.getByText('Your job is booked.').waitFor();
+  // 6. Seed a legacy booking to exercise its existing web settlement.
+  await bookLegacy(renter, 'Hana', 'Paid training run', '2');
   check('reserve of estimate x 1.25 is held', wallet(rae) === '25000000/1127750/0', wallet(rae));
   await renter.goto(WEB + '/#wallet');
   await renter.getByText('Reserved for a job').waitFor();

@@ -1,6 +1,6 @@
 // Notifications: booking, status updates, reading and the bell panel, host and renter sessions.
 import { chromium } from 'playwright';
-import { SHOTS, WEB, register, suite, grantCredits } from './lib.mjs';
+import { bookLegacy, SHOTS, WEB, register, suite, grantCredits } from './lib.mjs';
 
 const { check, session, shot, finish } = suite();
 const bell = (page) => page.getByRole('button', { name: /^Notifications/ });
@@ -38,12 +38,7 @@ try {
   await register(renter, 'Rae', /Rent compute/);
   grantCredits('Rae');
   await renter.getByText('Job dashboard.').waitFor();
-  await renter.goto(WEB + '/#new-job');
-  await renter.getByLabel('Job name').fill('Train sentiment model');
-  await renter.getByText('Standard · 1.3×').waitFor();
-  await renter.getByRole('button', { name: 'Find hosts' }).click();
-  await renter.getByRole('button', { name: 'Book', exact: true }).click();
-  await renter.getByText('Your job is booked.').waitFor();
+  await bookLegacy(renter, 'Hana', 'Train sentiment model');
 
   // The host's bell refreshes on window focus and every 30 s; trigger the focus refresh.
   await host.evaluate(() => window.dispatchEvent(new Event('focus')));

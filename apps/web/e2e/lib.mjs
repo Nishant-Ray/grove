@@ -79,3 +79,22 @@ export function grantCredits(name, usd = 50) {
   return sql(`select public.credit_topup((select id from auth.users where email = '${email}'),
                                          'cs_e2e_${email}_${Date.now()}', ${Math.round(usd * 1_000_000)})`);
 }
+
+// Seed a legacy booking for suites that exercise its web-only lifecycle.
+export async function bookLegacy(page, host, name, hours = '1') {
+  const device = sql(`select d.id from host_devices d join auth.users u on u.id=d.owner_id
+    where u.email = '${host.toLowerCase()}-${stamp}@example.com' order by d.created_at limit 1`);
+  const response = await page.request.post(WEB + '/api/jobs', {
+    headers: { 'X-Grove-Request': '1' },
+    data: { name, host_device_id: device, priority: 'standard', hours },
+  });
+  if (!response.ok()) throw new Error(await response.text());
+  return response.json();
+}
+
+export function pairDesktop(host, secret) {
+  sql(`insert into host_installations(device_id,credential_hash,expires_at,last_seen,online,limits,capabilities)
+    select d.id,encode(sha256(convert_to('${secret}','UTF8')),'hex'),now(),now(),true,
+      '{"cpus":2,"memory_mib":1024}','{"runtime":"ready","checksum_verified":true,"cpus":2,"memory_mib":1024}'
+    from host_devices d join auth.users u on u.id=d.owner_id where u.email='${host.toLowerCase()}-${stamp}@example.com'`);
+}

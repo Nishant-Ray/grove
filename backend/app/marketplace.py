@@ -22,10 +22,11 @@ async def recommendations(
     zip: Annotated[str | None, Query(pattern=r"^[0-9]{5}$")] = None,
     max_miles: Annotated[int | None, Query(gt=0, le=5000)] = None,
     green_only: bool = False,
+    desktop_only: bool = False,
 ):
     if max_miles and not zip:
         raise HTTPException(422, "Add your ZIP code to filter by distance.")
-    rows = await rpc(admin, "recommend_hosts", {
+    rows = await rpc(admin, "recommend_desktop_hosts" if desktop_only else "recommend_hosts", {
         "p_actor": str(actor), "p_priority": priority, "p_min_vram": min_vram,
         "p_gpu_model": gpu, "p_renter_zip": zip,
     })

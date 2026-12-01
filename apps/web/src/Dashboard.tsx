@@ -2,7 +2,6 @@ import { Devices } from './Devices';
 import { useEffect, useState } from 'react';
 import { Activity, CalendarClock, Clock3, Download, Inbox, MessageSquare, Plus, RefreshCw } from 'lucide-react';
 import { api, usd, type Job } from './lib/api';
-import SubmitJob from './SubmitJob';
 import './dashboard.css';
 import './marketplace.css';
 
@@ -265,11 +264,6 @@ function JobPage({
           <div className="jobs-empty">
             <Icon size={34} strokeWidth={1.3} />
             <h3>{offset ? 'No more jobs on this page' : groups[group].empty}</h3>
-            {!offset && role === 'renter' && group !== 'history' && (
-              <a className="button" href="#new-job">
-                <Plus size={16} /> Find a host
-              </a>
-            )}
           </div>
         ))}
       <div className="jobs-foot">
@@ -292,8 +286,6 @@ function JobPage({
 
 export default function Dashboard({ host }: { host: boolean }) {
   const [role, setRole] = useState<Role>('renter');
-  const [composing, setComposing] = useState(false);
-  const [revision, setRevision] = useState(0);
   const [group, setGroup] = useState<Group>('active');
   const [offset, setOffset] = useState(0);
   const [online, setOnline] = useState<boolean | null>(null);
@@ -322,11 +314,6 @@ export default function Dashboard({ host }: { host: boolean }) {
           <a href="#new-job" className="button">
             <Plus size={16} /> Find a host
           </a>
-          {!composing && (
-            <button className="button" onClick={() => setComposing(true)}>
-              Submit desktop job
-            </button>
-          )}
           <a href={host ? '#profile' : '#setup'} className="underlink">
             {host ? 'Hosting settings' : 'Set up hosting'}
           </a>
@@ -351,18 +338,6 @@ export default function Dashboard({ host }: { host: boolean }) {
           </span>
         </div>
       )}
-      {composing && (
-        <SubmitJob
-          cancel={() => setComposing(false)}
-          done={() => {
-            setRole('renter');
-            setGroup('requests');
-            setOffset(0);
-            setRevision((n) => n + 1);
-            setComposing(false);
-          }}
-        />
-      )}
       <nav className="jobs-nav" aria-label="Job views">
         {(Object.keys(groups) as Group[]).map((key) => {
           const Icon = key === 'active' ? CalendarClock : groups[key].icon;
@@ -381,7 +356,7 @@ export default function Dashboard({ host }: { host: boolean }) {
           );
         })}
       </nav>
-      <JobPage key={role + group + offset + revision} group={group} role={role} offset={offset} onPage={setOffset} />
+      <JobPage key={role + group + offset} group={group} role={role} offset={offset} onPage={setOffset} />
       {host && (
         <div className="host-overview">
           <Devices />
