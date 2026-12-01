@@ -124,17 +124,23 @@ revoke execute on function public.recommend_desktop_hosts(uuid,text,int,text,tex
 grant execute on function public.recommend_desktop_hosts(uuid,text,int,text,text),
     public.book_desktop_job(uuid,uuid,uuid,text,numeric,int,numeric,numeric,bigint) to service_role;
 
+alter table public.compute_jobs add column desktop_execution_ended_at timestamptz;
+
 create function public.track_desktop_booking() returns trigger language plpgsql set search_path = '' as $$
 begin
     if new.status='scheduled' and old.status='requested' then
         new.accepted_at := now();
         new.start_by := null;
+    elsif new.status='running' and new.result_summary='Uploading the result archive.' then
+        new.desktop_execution_ended_at := coalesce(old.desktop_execution_ended_at, now());
     elsif new.status in ('completed','failed','cancelled') and old.status in ('requested','scheduled','running') then
         new.charged_micros := case when new.started_at is null then 0 else least(new.reserve_micros,
-            floor(new.rate_per_hr * least(new.est_hours * 3600, greatest(0, extract(epoch from now()-new.started_at))) * 1000000 / 3600)::bigint) end;
+            round(new.rate_per_hr * least(new.est_hours * 3600,
+                greatest(0, floor(extract(epoch from coalesce(new.desktop_execution_ended_at, now()) - new.started_at))))
+                * 1000000 / 3600)::bigint) end;
     end if;
     return new;
 end $$;
-create trigger track_desktop_booking before update of status on public.compute_jobs
+create trigger track_desktop_booking before update of status, result_summary on public.compute_jobs
     for each row when (new.desktop_job and new.host_device_id is not null)
     execute function public.track_desktop_booking();
