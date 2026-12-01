@@ -4,15 +4,16 @@ from uuid import UUID
 
 import httpx
 from fastapi import APIRouter, Body, HTTPException, Query
-from fastapi.responses import StreamingResponse
+from fastapi.responses import RedirectResponse, StreamingResponse
 from pydantic import BaseModel, Field, StringConstraints
 
 from .accounts import Actor, Admin, Client, Token, call, rpc
 from .quotes import SLUG, device_price
+from .pilot_jobs import RESULTS, result_path, signed
 
 router = APIRouter(prefix="/api/jobs")
 COLUMNS = ("id,owner_id,host_id,name,status,progress,requested_at,scheduled_at,started_at,finished_at,result_summary,"
-           "result_filename,host_device_id,gpu_model,priority,est_hours,rate_per_hr,host_payout_per_hr,"
+           "result_filename,desktop_job,host_device_id,gpu_model,priority,est_hours,rate_per_hr,host_payout_per_hr,"
            "reserve_micros,charged_micros,code_link,accepted_at,start_by,outcome_reason")
 GROUPS = {
     "requests": "eq.requested",
@@ -27,6 +28,7 @@ async def list_jobs(client: Client, token: Token, actor: Actor,
                     group: Literal["requests", "active", "history"] = "active",
                     role: Literal["renter", "host"] = "renter",
                     offset: Annotated[int, Query(ge=0)] = 0):
+    await call(client, "POST", "/rest/v1/rpc/refresh_my_jobs", token=token, json={})
     rows = await call(client, "GET", "/rest/v1/compute_jobs", token=token, params={
         "select": COLUMNS, "status": GROUPS[group], "order": "requested_at.desc,id.desc",
         "owner_id" if role == "renter" else "host_id": f"eq.{actor}",
@@ -81,6 +83,10 @@ async def download_result(job_id: UUID, client: Client, token: Token):
     })
     if not rows or not rows[0]["result_filename"]:
         raise HTTPException(404, "Result unavailable.")
+    if rows[0]["result_filename"] == "result.zip":
+        pilot_path = await result_path(job_id, client, token)
+        if pilot_path:
+            return RedirectResponse(await signed(client, RESULTS, pilot_path) + "&download=result.zip", status_code=303)
     path = f"/storage/v1/object/authenticated/grove-job-results/{job_id}/result"
     request = client.build_request("GET", path, headers={"Authorization": f"Bearer {token}"})
     try:

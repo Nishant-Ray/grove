@@ -1,7 +1,8 @@
 import { Devices } from './Devices';
 import { useEffect, useState } from 'react';
 import { Activity, CalendarClock, Clock3, Download, Inbox, MessageSquare, Plus, RefreshCw } from 'lucide-react';
-import { api, apiResponse, usd, type Job } from './lib/api';
+import { api, usd, type Job } from './lib/api';
+import SubmitJob from './SubmitJob';
 import './dashboard.css';
 import './marketplace.css';
 
@@ -13,7 +14,7 @@ const groups = {
 type Group = keyof typeof groups;
 export type Role = 'renter' | 'host';
 type Page = { jobs: Job[]; has_more: boolean };
-type Action = 'accept' | 'decline' | 'start' | 'complete' | 'fail_host' | 'fail_job' | 'stop' | 'cancel';
+type Action = 'withdraw' | 'accept' | 'decline' | 'start' | 'complete' | 'fail_host' | 'fail_job' | 'stop' | 'cancel';
 const date = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium', timeStyle: 'short' });
 
 const outcomes: Record<string, string> = {
@@ -75,13 +76,11 @@ export function JobRow({
     setBusy(true);
     setError('');
     try {
-      const response = await apiResponse('/jobs/' + job.id + '/result');
-      const href = URL.createObjectURL(await response.blob());
+      const { url } = await api<{ url: string }>('/jobs/' + job.id + '/download');
       const link = document.createElement('a');
-      link.href = href;
+      link.href = url;
       link.download = job.result_filename || 'result';
       link.click();
-      window.setTimeout(() => URL.revokeObjectURL(href), 1000);
     } catch {
       setError('Could not download this result. Please try again.');
     } finally {
@@ -103,6 +102,9 @@ export function JobRow({
       setBusy(false);
     }
   }
+  const availableActions: [Action, string][] | undefined = job.desktop_job
+    ? role === 'renter' && job.status === 'requested' ? [['withdraw', 'Withdraw request']] : undefined
+    : actions[role][job.status];
   const timeline = [
     ['Requested', job.requested_at],
     ['Scheduled', job.scheduled_at],
@@ -154,7 +156,7 @@ export function JobRow({
       </div>
       {job.status === 'running' && (
         <label className="job-progress">
-          Progress {job.progress === null ? 'pending' : job.progress + '%'}
+          {job.progress === null ? 'In progress' : 'Progress ' + job.progress + '%'}
           <progress max={100} value={job.progress ?? undefined} />
         </label>
       )}
@@ -178,9 +180,9 @@ export function JobRow({
           <MessageSquare size={14} /> Messages
         </a>
       )}
-      {actions[role][job.status] && (
+      {availableActions && (
         <div className="inline-actions job-actions">
-          {actions[role][job.status]!.map(([action, label], i) => (
+          {availableActions.map(([action, label], i) => (
             <button
               key={action}
               className={i === 0 && !confirmations[action] ? 'button' : 'text-link'}
@@ -290,6 +292,8 @@ function JobPage({
 
 export default function Dashboard({ host }: { host: boolean }) {
   const [role, setRole] = useState<Role>('renter');
+  const [composing, setComposing] = useState(false);
+  const [revision, setRevision] = useState(0);
   const [group, setGroup] = useState<Group>('active');
   const [offset, setOffset] = useState(0);
   const [online, setOnline] = useState<boolean | null>(null);
@@ -318,6 +322,11 @@ export default function Dashboard({ host }: { host: boolean }) {
           <a href="#new-job" className="button">
             <Plus size={16} /> Find a host
           </a>
+          {!composing && (
+            <button className="button" onClick={() => setComposing(true)}>
+              Submit desktop job
+            </button>
+          )}
           <a href={host ? '#profile' : '#setup'} className="underlink">
             {host ? 'Hosting settings' : 'Set up hosting'}
           </a>
@@ -342,6 +351,18 @@ export default function Dashboard({ host }: { host: boolean }) {
           </span>
         </div>
       )}
+      {composing && (
+        <SubmitJob
+          cancel={() => setComposing(false)}
+          done={() => {
+            setRole('renter');
+            setGroup('requests');
+            setOffset(0);
+            setRevision((n) => n + 1);
+            setComposing(false);
+          }}
+        />
+      )}
       <nav className="jobs-nav" aria-label="Job views">
         {(Object.keys(groups) as Group[]).map((key) => {
           const Icon = key === 'active' ? CalendarClock : groups[key].icon;
@@ -360,7 +381,7 @@ export default function Dashboard({ host }: { host: boolean }) {
           );
         })}
       </nav>
-      <JobPage key={role + group + offset} group={group} role={role} offset={offset} onPage={setOffset} />
+      <JobPage key={role + group + offset + revision} group={group} role={role} offset={offset} onPage={setOffset} />
       {host && (
         <div className="host-overview">
           <Devices />

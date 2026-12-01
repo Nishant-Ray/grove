@@ -100,6 +100,7 @@ export type Job = {
   finished_at: string | null;
   result_summary: string | null;
   result_filename: string | null;
+  desktop_job?: boolean;
   host_device_id: string | null;
   gpu_model: string | null;
   priority: string | null;
