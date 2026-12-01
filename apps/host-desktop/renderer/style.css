@@ -289,3 +289,35 @@ body[data-state='failed'] #detail {
   background: white;
   color: #254e38;
 }
+
+#offers .active-job {
+  padding: 16px;
+  border: 1px solid #b5ceb9;
+  border-radius: 12px;
+  background: #edf6ee;
+  color: #254e38;
+}
+.active-job strong {
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+.active-job p {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+}
+.job-spinner {
+  width: 15px;
+  height: 15px;
+  box-sizing: border-box;
+  border: 2px solid #a9c7b0;
+  border-top-color: #254e38;
+  border-radius: 50%;
+  animation: job-spin 800ms linear infinite;
+}
+@keyframes job-spin {
+  to { transform: rotate(360deg); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .job-spinner { animation: none; }
+}

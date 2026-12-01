@@ -133,11 +133,20 @@ function renderOffers({ device, online, connected, offers, automatic, task, jobM
   list.replaceChildren();
   byId('job-message').textContent = jobMessage;
   if (task) {
+    const card = document.createElement('article');
+    card.className = 'active-job';
+    const title = document.createElement('strong');
+    title.textContent = task.name;
     const status = document.createElement('p');
-    status.textContent = task.name + ' · ' + task.phase;
-    list.append(status);
+    status.setAttribute('role', 'status');
+    const spinner = document.createElement('span');
+    spinner.className = 'job-spinner';
+    spinner.setAttribute('aria-hidden', 'true');
+    status.append(spinner, task.phase === 'Running' ? 'Running in Docker' : task.phase);
+    card.append(title, status);
     if (['Accepting', 'Downloading inputs', 'Running'].includes(task.phase))
-      list.append(jobButton('Stop job', () => window.hosting.stopJob()));
+      card.append(jobButton('Stop job', () => window.hosting.stopJob()));
+    list.append(card);
     return;
   }
   if (!connected || !online) return;
