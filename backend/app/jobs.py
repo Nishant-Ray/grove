@@ -51,8 +51,6 @@ class JobRequest(BaseModel):
 async def create_job(payload: JobRequest, client: Client, token: Token, admin: Admin, actor: Actor):
     # Re-quote on the server: prices are never taken from the client.
     _, p = await device_price(client, token, payload.host_device_id, payload.priority, payload.hours)
-    if not p["clears_floor"]:
-        raise HTTPException(409, "This host can't take jobs at the current price. Choose another host.")
     return await rpc(admin, "create_job", {
         "p_actor": str(actor), "p_device_id": str(payload.host_device_id), "p_name": payload.name,
         "p_priority": payload.priority, "p_hours": str(payload.hours), "p_min_vram": payload.min_vram_gb,
