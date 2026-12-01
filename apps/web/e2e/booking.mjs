@@ -1,6 +1,7 @@
 // Booking: a host lists a device; a renter finds, books and follows it through completion.
+import { randomBytes, randomUUID } from 'node:crypto';
 import { chromium } from 'playwright';
-import { WEB, register, suite, grantCredits } from './lib.mjs';
+import { API, WEB, register, suite, grantCredits, pairDesktop, sql } from './lib.mjs';
 
 const { check, session, shot, finish } = suite();
 const browser = await chromium.launch();
@@ -37,95 +38,75 @@ try {
   await host.getByRole('button', { name: 'Save listing' }).click();
   await host.getByRole('heading', { name: 'Edit device', exact: true }).waitFor({ state: 'hidden' });
 
-  // Renter: sign up, find and book a host ----------------------------------------------
-  await register(renter, 'Rae');
+  const secret = Math.floor(Date.now() / 1000) + '.' + randomBytes(32).toString('hex');
+  pairDesktop('Hana', secret);
+  await register(renter, 'Rae', /Rent compute/);
   grantCredits('Rae');
-  await renter.getByRole('button', { name: /Rent compute/ }).click();
-  await renter.getByText('Job dashboard.').waitFor();
-  check('renter-only users see no Hosting switch', (await renter.getByRole('button', { name: 'Hosting' }).count()) === 0);
-  await renter.getByRole('link', { name: 'Find a host' }).first().click();
-  await renter.getByText('Find a host.').waitFor();
-  await renter.getByLabel('Job name').fill('Train sentiment model');
-  await renter.getByText('Standard · 1.3×').waitFor();
-  check('Standard priority selected by default', await renter.getByLabel(/Standard/).isChecked());
-  await renter.getByLabel('Estimated hours').fill('2');
-  await renter.getByLabel('GPU memory needed').selectOption('16');
-  await renter.getByLabel('Your ZIP code (optional)').fill('14850');
-  await renter.getByLabel('Distance').selectOption('50');
-  await renter.getByRole('button', { name: 'Find hosts' }).click();
-  await renter.getByText(/hosts? available/).waitFor();
-  const results = await renter.getByLabel('Recommended hosts').innerText();
-  check('one host found', results.includes('1 host available'), results);
-  check('card shows platform price', results.includes('$0.4511/hr'), results);
-  check('card shows estimate and reserve', results.includes('≈ $0.90 total · $1.13 reserved'), results);
-  check('card shows renewable badge and distance', results.includes('Renewable') && results.includes('Nearby'), results);
-  check('card shows host name, not ZIP', results.includes('Hana') && !results.includes('14850'), results);
-  await shot(renter, '02-renter-recommendations.png');
+  await renter.getByRole('link', { name: 'Find a host' }).click();
 
-  await renter.getByLabel('Sort by').selectOption('green');
-  await renter.getByText('1 host available').waitFor();
-  check('re-sorting keeps results', true);
+  async function book(name, link) {
+    await renter.getByLabel('Job name').fill(name);
+    if (link) {
+      await renter.getByLabel('Or a public Python script or notebook link').fill(link);
+    } else {
+      await renter.getByLabel('Python file').setInputFiles({
+        name: 'main.py', mimeType: 'text/plain', buffer: Buffer.from('print(1)'),
+      });
+    }
+    await renter.getByRole('button', { name: 'Find hosts' }).click();
+    await renter.getByRole('button', { name: 'Book', exact: true }).click();
+    await renter.getByText('Request sent.').waitFor();
+  }
 
-  await renter.getByRole('button', { name: 'Book', exact: true }).click();
-  await renter.getByText('Your job is booked.').waitFor();
-  check('auto-accept host books immediately', true);
-  await shot(renter, '03-renter-booked.png');
-  await renter.getByRole('link', { name: /Go to dashboard/ }).click();
-  await renter.getByRole('heading', { name: 'Train sentiment model' }).waitFor();
-  let row = await renter.locator('.job-row').first().innerText();
-  check('renter sees scheduled job with rate and start deadline',
-        /scheduled/i.test(row) && row.includes('$0.4511/hr') && row.includes('Start by'), row);
-  check('renter can cancel a scheduled job', await renter.getByRole('button', { name: 'Cancel' }).isVisible());
+  async function desktop(action, job, attempt) {
+    const response = await fetch(API + '/api/hosts/work', {
+      method: 'POST',
+      headers: { Authorization: 'Bearer ' + secret, 'X-Grove-Request': '1', 'Content-Type': 'application/json' },
+      body: JSON.stringify({ action, job, attempt }),
+    });
+    if (!response.ok) throw new Error(await response.text());
+    return response.json();
+  }
 
-  // A second renter can no longer see the booked host -------------------------------------
-  const other = await session(browser, 'other');
-  await register(other, 'Sam');
-  await other.getByRole('button', { name: /Rent compute/ }).click();
-  await other.getByText('Job dashboard.').waitFor();
-  await other.goto(WEB + '/#new-job');
-  await other.getByLabel('Job name').fill('Other job');
-  await other.getByText('Standard · 1.3×').waitFor();
-  await other.getByRole('button', { name: 'Find hosts' }).click();
-  await other.getByText('No hosts match right now').waitFor();
-  check('booked host is hidden from other renters', true);
+  await book('Automatic workload');
+  let queue = await desktop('queue');
+  let offer = queue.offers[0];
+  let attempt = randomUUID();
+  check('automatic desktop sees the workload', queue.automatic && offer?.name === 'Automatic workload');
+  const inputsBeforeStart = sql("select credits_reserved and reserve_micros > 0 from compute_jobs where name='Automatic workload'");
+  check('booking reserves credits before execution', inputsBeforeStart === 't');
+  await desktop('auto_accept', offer.id, attempt);
+  const { files } = await desktop('inputs', offer.id, attempt);
+  check('desktop receives the uploaded Python file', await (await fetch(files[0].url)).text() === 'print(1)');
+  check('acceptance schedules without starting billing',
+    sql("select status || ':' || (started_at is null)::text from compute_jobs where name='Automatic workload'") === 'scheduled:true');
+  await desktop('begin', offer.id, attempt);
+  check('only desktop execution starts the clock',
+    sql("select status || ':' || (started_at is not null)::text from compute_jobs where name='Automatic workload'") === 'running:true');
+  await desktop('cancel', offer.id, attempt);
+  check('terminal desktop status releases the reserve',
+    sql('select sum(reserved_micros) from wallets') === '0');
 
-  // Host runs the job -----------------------------------------------------------------
-  await host.getByRole('button', { name: 'Hosting' }).click();
-  await host.getByRole('heading', { name: 'Train sentiment model' }).waitFor();
-  row = await host.locator('.job-row').first().innerText();
-  check('host sees the job with their payout', row.includes('You earn $0.3609/hr'), row);
-  await shot(host, '04-host-scheduled.png');
-  await host.getByRole('button', { name: 'Start job' }).click();
-  await host.getByRole('button', { name: 'Mark complete' }).waitFor();
-  check('host started the job', /running/i.test(await host.locator('.job-row').first().innerText()));
-  await host.waitForTimeout(3000); // bill a few seconds
-  await host.getByRole('button', { name: 'Mark complete' }).click();
-  await host.getByText('No scheduled or running jobs').waitFor();
-  await host.getByRole('button', { name: 'History' }).click();
-  row = await host.locator('.job-row').first().innerText();
-  check('host history shows completion and earnings', /completed/i.test(row) && /Earned (less than )?\$/.test(row), row);
-  await shot(host, '05-host-history.png');
-
-  // Renter sees the result -----------------------------------------------------------------
-  await renter.getByRole('button', { name: 'History' }).click();
-  await renter.getByRole('heading', { name: 'Train sentiment model' }).waitFor();
-  row = await renter.locator('.job-row').first().innerText();
-  check('renter history shows completed and charge', /completed/i.test(row) && (row.includes('Charged less than $0.01') || row.includes('Charged $')), row);
-  await shot(renter, '06-renter-history.png');
-
-  // Mobile layout of the recommendations page --------------------------------------------
-  const phone = await session(browser, 'phone', { width: 390, height: 844 });
-  await register(phone, 'Mo');
-  await phone.getByRole('button', { name: /Rent compute/ }).click();
-  await phone.getByText('Job dashboard.').waitFor();
-  await phone.goto(WEB + '/#new-job');
-  await phone.getByLabel('Job name').fill('Phone job');
-  await phone.getByText('Standard · 1.3×').waitFor();
-  await phone.getByRole('button', { name: 'Find hosts' }).click();
-  await phone.getByText(/hosts? available/).waitFor();
-  const overflow = await phone.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
-  check('no horizontal scroll at phone width', overflow <= 0, `overflow ${overflow}px`);
-  await shot(phone, '07-phone-recommendations.png');
+  sql("update host_devices set specs=jsonb_set(specs,'{acceptance}','\"manual\"')");
+  await renter.goto(WEB + '/#account');
+  await renter.getByRole('link', { name: 'Find a host' }).click();
+  await renter.route('https://example.com/workload.ipynb', (route) => route.fulfill({
+    headers: { 'Access-Control-Allow-Origin': '*' },
+    json: { nbformat: 4, metadata: { kernelspec: { language: 'python' } },
+      cells: [{ cell_type: 'markdown', source: 'ignored' }, { cell_type: 'code', source: ['print(2)'] }] },
+  }));
+  await book('Manual workload', 'https://example.com/workload.ipynb');
+  queue = await desktop('queue');
+  offer = queue.offers[0];
+  check('manual desktop sees the pending request', !queue.automatic && offer?.name === 'Manual workload');
+  attempt = randomUUID();
+  await desktop('accept', offer.id, attempt);
+  const notebook = await desktop('inputs', offer.id, attempt);
+  check('a notebook link delivers its Python cells as a script',
+    await (await fetch(notebook.files[0].url)).text() === 'print(2)');
+  await desktop('begin', offer.id, attempt);
+  check('desktop approval starts a manually accepted job',
+    sql("select status from compute_jobs where name='Manual workload'") === 'running');
 } catch (error) {
   check('suite ran to the end', false, error.message.split('\n')[0]);
 } finally {

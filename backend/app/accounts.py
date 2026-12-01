@@ -99,6 +99,7 @@ RPC_ERRORS = {
     "PRICING_UNAVAILABLE": (503, "Pricing is temporarily unavailable."),
     "DEVICE_NOT_FOUND": (404, "Host device could not be found."),
     "OWN_DEVICE": (409, "You can't book your own device."),
+    "UPLOAD_INCOMPLETE": (409, "The workload upload is incomplete or expired."),
     "DEVICE_UNAVAILABLE": (409, "This host is no longer available. Choose another host."),
     "DEVICE_BUSY": (409, "This host was just booked by someone else. Choose another host."),
     "NOT_ENOUGH_VRAM": (409, "This host does not have enough GPU memory for the job."),

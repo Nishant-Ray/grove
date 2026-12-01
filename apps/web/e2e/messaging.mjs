@@ -1,6 +1,6 @@
 // Messaging: locked before acceptance, live replies, notifications, closing, outsiders.
 import { chromium } from 'playwright';
-import { SHOTS, WEB, addDevice, register, sql, stamp, suite, grantCredits } from './lib.mjs';
+import { bookLegacy, SHOTS, WEB, addDevice, register, sql, stamp, suite, grantCredits } from './lib.mjs';
 
 const { check, session, shot, finish } = suite();
 const bubbles = async (page) => (await page.locator('.bubble').allInnerTexts()).map((t) => t.replace(/\n\n/g, '\n'));
@@ -18,13 +18,7 @@ try {
   await register(renter, 'Rae', /Rent compute/);
   grantCredits('Rae');
   await renter.getByText('Job dashboard.').waitFor();
-  await renter.goto(WEB + '/#new-job');
-  await renter.getByLabel('Job name').fill('Notebook run');
-  await renter.getByText('Standard · 1.3×').waitFor();
-  await renter.getByRole('button', { name: 'Find hosts' }).click();
-  await renter.getByRole('button', { name: 'Book', exact: true }).click();
-  await renter.getByText('Request sent.').waitFor();
-  await renter.getByRole('link', { name: /Go to dashboard/ }).click();
+  await bookLegacy(renter, 'Hana', 'Notebook run');
   await renter.getByRole('button', { name: 'Requests' }).click();
   check('no Messages link before acceptance', (await renter.getByRole('link', { name: 'Messages' }).count()) === 0);
   await renter.getByRole('link', { name: 'Notebook run' }).click();

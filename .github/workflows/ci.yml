@@ -61,7 +61,7 @@ jobs:
         working-directory: backend
         run: >
           ../apps/web/node_modules/.bin/supabase start
-          -x studio,imgproxy,inbucket,mailpit,edge-runtime,logflare,vector,supavisor,realtime,storage-api,postgres-meta
+          -x studio,imgproxy,inbucket,mailpit,edge-runtime,logflare,vector,supavisor,realtime,postgres-meta
 
       - name: Database tests (pgTAP)
         working-directory: backend

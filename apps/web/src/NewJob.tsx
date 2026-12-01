@@ -5,13 +5,15 @@ import './marketplace.css';
 import './wallet.css';
 import './reviews.css';
 import Stars from './Stars';
+import { loadWorkload } from './lib/workload';
 
 type Search = {
   name: string;
   priority: string;
   hours: string;
   min_vram: string;
-  code_link: string;
+  script: File;
+  requests: Map<string, { id: string; uploaded: boolean }>;
   zip: string;
   max_miles: string;
   green_only: boolean;
@@ -34,6 +36,7 @@ function query(search: Search) {
     hours: search.hours,
     min_vram: search.min_vram,
     sort: search.sort,
+    desktop_only: "true",
   });
   if (search.zip) params.set('zip', search.zip);
   if (search.max_miles) params.set('max_miles', search.max_miles);
@@ -79,7 +82,7 @@ export default function NewJob() {
     }
   }
 
-  function submit(event: FormEvent<HTMLFormElement>) {
+  async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const f = new FormData(event.currentTarget);
     const text = (name: string) => String(f.get(name) ?? '').trim();
@@ -89,17 +92,29 @@ export default function NewJob() {
     } catch {
       /* Remembering the ZIP is only a convenience. */
     }
-    find({
-      name: text('name'),
-      priority: text('priority'),
-      hours: text('hours'),
-      min_vram: text('min_vram'),
-      code_link: text('code_link'),
-      zip,
-      max_miles: text('max_miles'),
-      green_only: f.get('green_only') === 'on',
-      sort: search?.sort ?? 'price',
-    });
+    setLoading(true);
+    setError('');
+    try {
+      const script = await loadWorkload(f.get('script') as File, text('code_link'));
+      await find({
+        script,
+        requests: new Map(),
+        name: text('name'),
+        priority: text('priority'),
+        hours: text('hours'),
+        min_vram: text('min_vram'),
+        zip,
+        max_miles: text('max_miles'),
+        green_only: f.get('green_only') === 'on',
+        sort: search?.sort ?? 'price',
+      });
+    } catch (err) {
+      setSearch(null);
+      setHosts(null);
+      setError(err instanceof Error ? err.message : 'Could not read the workload.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   async function book(host: Recommendation) {
@@ -108,13 +123,29 @@ export default function NewJob() {
     setError('');
     setNeedsCredits(false);
     try {
-      const job = await api<Job>('/jobs', 'POST', {
-        name: search.name,
+      const draft = search.requests.get(host.host_device_id) ?? { id: crypto.randomUUID(), uploaded: false };
+      search.requests.set(host.host_device_id, draft);
+      const { id } = draft;
+      if (!draft.uploaded) {
+        const { uploads } = await api<{ uploads: string[] }>('/jobs/stage', 'POST', {
+          id, device_id: host.host_device_id, name: search.name,
+          cpus: 1, memory_mib: 256, seconds: Math.round(Number(search.hours) * 3600),
+          files: [{ name: 'main.py', size: search.script.size }],
+        });
+        const upload = await fetch(uploads[0], { method: 'PUT', credentials: 'omit',
+          headers: { 'Content-Type': 'application/octet-stream', 'x-upsert': 'false' }, body: search.script });
+        if (!upload.ok) {
+          const info = await upload.json().catch(() => ({}));
+          if (info.error !== 'Duplicate' && info.errorCode !== 'Duplicate' && info.code !== 'KeyAlreadyExists')
+            throw new Error('Could not upload the workload. Please try again.');
+        }
+        draft.uploaded = true;
+      }
+      const job = await api<Job>('/jobs/' + id + '/book-desktop', 'POST', {
         host_device_id: host.host_device_id,
         priority: search.priority,
         hours: search.hours,
         min_vram_gb: Number(search.min_vram),
-        code_link: search.code_link,
       });
       setBooked(job);
     } catch (err) {
@@ -135,14 +166,10 @@ export default function NewJob() {
     return (
       <main className="account-shell market-shell">
         <section className="jobs-panel booked">
-          <h1>{booked.status === 'scheduled' ? 'Your job is booked.' : 'Request sent.'}</h1>
-          <p>
-            {booked.status === 'scheduled'
-              ? 'The host accepted automatically and will start your job shortly.'
-              : 'The host reviews each request. You will see it move to scheduled once accepted.'}
-          </p>
-          <a className="button" href="#account">
-            Go to dashboard <ArrowRight size={16} />
+          <h1>Request sent.</h1>
+          <p>Grove Host starts the job once accepted. Hosts with automatic acceptance enabled skip approval.</p>
+          <a className="button" href={'#job/' + booked.id}>
+            View job <ArrowRight size={16} />
           </a>
         </section>
       </main>
@@ -160,7 +187,7 @@ export default function NewJob() {
       <form className="jobs-panel job-form" onSubmit={submit}>
         <label className="field">
           Job name
-          <input name="name" required maxLength={200} placeholder="Fine-tune sentiment model" />
+          <input name="name" required maxLength={120} placeholder="Fine-tune sentiment model" />
         </label>
         <fieldset className="priority-options">
           <legend>Priority</legend>
@@ -178,8 +205,8 @@ export default function NewJob() {
         </fieldset>
         <div className="spec-grid">
           <label className="field">
-            Estimated hours
-            <input name="hours" type="number" min="0.01" max="168" step="0.01" defaultValue="1" required />
+            Runtime limit (hours, up to 15 minutes)
+            <input name="hours" type="number" min="0.01" max="0.25" step="0.01" defaultValue="0.25" required />
           </label>
           <label className="field">
             GPU memory needed
@@ -207,13 +234,18 @@ export default function NewJob() {
           </label>
         </div>
         <label className="field">
-          Notebook or script link (optional)
-          <input name="code_link" type="url" pattern="https?://.+" maxLength={2000} placeholder="https://github.com/you/project" />
+          Python file
+          <input name="script" type="file" accept=".py" />
         </label>
+        <label className="field">
+          Or a public Python script or notebook link
+          <input name="code_link" type="url" maxLength={2000} placeholder="https://example.com/workload.py" />
+        </label>
+        <p className="fine-print">Choose one workload. Jobs run in a CPU-only Python container with 1 CPU and 256 MiB RAM.</p>
         <label className="consent">
           <input type="checkbox" name="green_only" /> Only show hosts on renewable energy
         </label>
-        <button className="button" disabled={loading || !levels.length}>
+        <button className="button" disabled={loading || !!booking || !levels.length}>
           <Search size={16} /> {loading ? 'Searching…' : 'Find hosts'}
         </button>
       </form>

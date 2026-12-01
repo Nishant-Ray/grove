@@ -59,6 +59,23 @@ async def create_job(payload: JobRequest, client: Client, token: Token, admin: A
     })
 
 
+class DesktopBooking(BaseModel):
+    host_device_id: UUID
+    priority: Annotated[str, StringConstraints(pattern=SLUG)]
+    hours: Decimal = Field(ge=Decimal("0.01"), le=Decimal("0.25"), decimal_places=2)
+    min_vram_gb: int = Field(default=0, ge=0, le=1024)
+
+
+@router.post("/{job_id}/book-desktop", status_code=201)
+async def book_desktop(job_id: UUID, payload: DesktopBooking, client: Client, token: Token, admin: Admin, actor: Actor):
+    _, price = await device_price(client, token, payload.host_device_id, payload.priority, payload.hours)
+    return await rpc(admin, "book_desktop_job", {
+        "p_id": str(job_id), "p_actor": str(actor), "p_device_id": str(payload.host_device_id),
+        "p_priority": payload.priority, "p_hours": str(payload.hours), "p_min_vram": payload.min_vram_gb,
+        "p_rate": str(price["rate"]), "p_payout": str(price["payout"]), "p_reserve_micros": price["reserve_micros"],
+    })
+
+
 class ActionDetails(BaseModel):
     summary: str = Field(default="", max_length=1000)
 

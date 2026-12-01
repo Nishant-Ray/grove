@@ -1,7 +1,7 @@
 // Reviews: renters and hosts review each other after completed jobs; ratings drive sorting,
 // recommendation cards and public profiles; duplicates and closed windows are refused.
 import { chromium } from 'playwright';
-import { WEB, addDevice, grantCredits, register, sql, stamp, suite } from './lib.mjs';
+import { bookLegacy, pairDesktop, WEB, addDevice, grantCredits, register, sql, stamp, suite } from './lib.mjs';
 
 // 403: reviewing after the window closes; 409: reviewing twice. Both are tested on purpose.
 const { check, session, shot, finish } = suite({ expectedStatuses: [409] });
@@ -22,6 +22,7 @@ async function search(page, sort = 'price') {
   await page.goto(WEB + '/#new-job');
   await page.getByLabel('Job name').fill('Review test job');
   await page.getByText('Standard · 1.3×').waitFor();
+  await page.getByLabel('Python file').setInputFiles({ name: 'main.py', mimeType: 'text/plain', buffer: Buffer.from('print(1)') });
   await page.getByRole('button', { name: 'Find hosts' }).click();
   await page.getByText(/hosts? available/).waitFor();
   if (sort !== 'price') {
@@ -31,9 +32,7 @@ async function search(page, sort = 'price') {
   return page.locator('.host-card-row');
 }
 async function bookAndRun(renter, hostPage, hostName) {
-  const cards = await search(renter);
-  await cards.filter({ hasText: hostName }).getByRole('button', { name: 'Book' }).click();
-  await renter.getByText('Your job is booked.').waitFor();
+  await bookLegacy(renter, hostName, 'Review test job');
   await hostPage.goto(WEB + '/#account');
   await hostPage.getByRole('button', { name: 'Hosting' }).click();
   await hostPage.getByRole('button', { name: 'Start job' }).click();
@@ -59,6 +58,8 @@ try {
   grantCredits('Rae');
   await rae.getByText('Job dashboard.').waitFor();
 
+  pairDesktop('Hana', 'review-hana');
+  pairDesktop('Hugo', 'review-hugo');
   let cards = await search(rae);
   check('before any reviews both hosts are new', (await cards.allInnerTexts()).every((t) => t.includes('New host')));
 
@@ -87,6 +88,7 @@ try {
   await review(rae, hugoJob, 2, 'Took a while to start.');
 
   // Ratings in recommendations.
+  sql("update host_installations set last_seen=now()");
   cards = await search(rae);
   const byPrice = (await cards.allInnerTexts()).map((t) => (t.includes('Hana') ? 'Hana' : 'Hugo'));
   check('price sort is unchanged by ratings (cheaper 4080 first)', byPrice.join() === 'Hugo,Hana', byPrice.join());
@@ -128,7 +130,7 @@ try {
   }, hugoJob);
   check('late reviews are refused by the API', late === 403, String(late));
 } catch (error) {
-  check('suite ran to the end', false, error.message.split('\n')[0]);
+  check('suite ran to the end', false, error.message);
 } finally {
   await browser.close();
 }
