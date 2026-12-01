@@ -267,7 +267,7 @@ function jobs(directory, identity, executable, request, publish, canAccept) {
       worker?.stdin.end();
       upload?.abort();
       await flight;
-      await forget('Device access revoked.');
+      await forget('');
       offers = [];
       automatic = false;
     },
