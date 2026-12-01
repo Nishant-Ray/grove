@@ -31,6 +31,12 @@ try {
   check('host dashboard shows online presence', true);
   check('device listed with specs', await host.getByText('Ryzen 9 7950X · 64 GB RAM · NVIDIA RTX 4090 · Linux').isVisible());
 
+  await host.getByRole('button', { name: 'Edit', exact: true }).click();
+  await host.locator('select[name=gpu_model]:not([disabled])').waitFor();
+  check('editing restores the saved GPU after rates load', (await host.getByLabel('GPU model').inputValue()) === 'rtx-4090');
+  await host.getByRole('button', { name: 'Save listing' }).click();
+  await host.getByRole('heading', { name: 'Edit device', exact: true }).waitFor({ state: 'hidden' });
+
   // Renter: sign up, find and book a host ----------------------------------------------
   await register(renter, 'Rae');
   grantCredits('Rae');

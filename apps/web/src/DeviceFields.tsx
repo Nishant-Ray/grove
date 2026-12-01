@@ -36,6 +36,7 @@ export default function DeviceFields({ device }: { device: Device | null }) {
   const spec = device?.specs;
   const [rates, setRates] = useState<GpuRate[] | null>(null);
   const [ratesError, setRatesError] = useState(false);
+  const [gpuModel, setGpuModel] = useState(device?.gpu_model ?? '');
   const vram = useRef<HTMLInputElement>(null);
   useEffect(() => {
     let active = true;
@@ -90,8 +91,9 @@ export default function DeviceFields({ device }: { device: Device | null }) {
             {rates ? (
               <select
                 name="gpu_model"
-                defaultValue={device?.gpu_model ?? ''}
+                value={gpuModel}
                 onChange={(event) => {
+                  setGpuModel(event.target.value);
                   const rate = rates.find((r) => r.gpu_model === event.target.value);
                   if (rate && vram.current) vram.current.value = String(rate.vram_gb);
                 }}
