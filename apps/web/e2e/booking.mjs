@@ -29,7 +29,7 @@ try {
   await host.getByRole('button', { name: /Continue to dashboard/ }).click();
   await host.getByText('Job dashboard.').waitFor();
   await host.getByText('No available desktop online', { exact: true }).waitFor({ timeout: 10000 });
-  check('host dashboard shows online presence', true);
+  check('unpaired listing leaves the dashboard desktop status offline', true);
   check('device listed with specs', await host.getByText('Ryzen 9 7950X · 64 GB RAM · NVIDIA RTX 4090 · Linux').isVisible());
 
   await host.getByRole('button', { name: 'Edit', exact: true }).click();
