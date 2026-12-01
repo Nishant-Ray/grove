@@ -6,6 +6,8 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
 from .accounts import router
+from .hosts import router as hosts_router
+from .pilot_jobs import router as pilot_jobs_router
 from .jobs import router as jobs_router
 from .messages import router as messages_router
 from .reviews import router as reviews_router
@@ -19,11 +21,13 @@ app = FastAPI(title="Grove API")
 app.include_router(router)
 app.include_router(messages_router)  # before jobs: /{job_id}/messages vs /{job_id}/{action}
 app.include_router(reviews_router)  # before jobs: /{job_id}/review vs /{job_id}/{action}
+app.include_router(pilot_jobs_router)
 app.include_router(jobs_router)
 app.include_router(quotes_router)
 app.include_router(marketplace_router)
 app.include_router(notifications_router)
 app.include_router(payments_router)
+app.include_router(hosts_router)
 
 
 @app.exception_handler(RequestValidationError)
