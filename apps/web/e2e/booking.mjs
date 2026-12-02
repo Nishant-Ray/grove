@@ -40,8 +40,9 @@ try {
 
   const secret = Math.floor(Date.now() / 1000) + '.' + randomBytes(32).toString('hex');
   pairDesktop('Hana', secret);
+  await host.reload();
   await host.getByText('Available desktop online', { exact: true }).waitFor();
-  await host.getByText('Desktop · online', { exact: true }).waitFor();
+  await host.getByText(/^Desktop . online$/).waitFor();
   await register(renter, 'Rae', /Rent compute/);
   grantCredits('Rae');
   await renter.getByRole('link', { name: 'Find a host' }).click();
@@ -110,11 +111,11 @@ try {
   check('desktop approval starts a manually accepted job',
     sql("select status from compute_jobs where name='Manual workload'") === 'running');
   sql("update host_installations set last_seen=now()-interval '2 minutes'");
-  await host.getByText('Desktop · offline', { exact: true }).waitFor();
+  await host.getByText(/^Desktop . offline$/).waitFor();
   await host.getByText('No available desktop online', { exact: true }).waitFor();
   check('dashboard and device card both go offline when the desktop heartbeat expires', true);
 } catch (error) {
-  check('suite ran to the end', false, error.message.split('\n')[0]);
+  check('suite ran to the end', false, error.message);
 } finally {
   await browser.close();
 }
