@@ -291,20 +291,15 @@ export default function Dashboard({ host }: { host: boolean }) {
   const [role, setRole] = useState<Role>('renter');
   const [group, setGroup] = useState<Group>('active');
   const [offset, setOffset] = useState(0);
-  const [online, setOnline] = useState<boolean | null>(null);
+  const [presence, setPresence] = useState<'checking' | 'online' | 'offline' | 'unknown'>('checking');
 
-  // While a host has the dashboard open, their available devices count as online.
+  // Keep existing web-only bookings compatible with the legacy heartbeat endpoint.
   useEffect(() => {
     if (!host) return;
-    let active = true;
-    const beat = () =>
-      api('/devices/heartbeat', 'POST')
-        .then(() => active && setOnline(true))
-        .catch(() => active && setOnline(false));
+    const beat = () => void api('/devices/heartbeat', 'POST').catch(() => {});
     beat();
     const timer = window.setInterval(beat, 60000);
     return () => {
-      active = false;
       window.clearInterval(timer);
     };
   }, [host]);
@@ -336,8 +331,13 @@ export default function Dashboard({ host }: { host: boolean }) {
               {r === 'renter' ? 'Renting' : 'Hosting'}
             </button>
           ))}
-          <span className={'presence ' + (online ? 'on' : 'off')}>
-            {online === null ? 'Connectingâ€¦' : online ? 'Online: available devices can receive jobs' : 'Offline: retrying'}
+          <span className={'presence ' + (presence === 'online' ? 'on' : 'off')} role="status">
+            {{
+              checking: 'Checking desktop status…',
+              online: 'Available desktop online',
+              offline: 'No available desktop online',
+              unknown: 'Desktop status unavailable',
+            }[presence]}
           </span>
         </div>
       )}
@@ -362,7 +362,7 @@ export default function Dashboard({ host }: { host: boolean }) {
       <JobPage key={role + group + offset} group={group} role={role} offset={offset} onPage={setOffset} />
       {host && (
         <div className="host-overview">
-          <Devices />
+          <Devices onPresenceChange={setPresence} />
         </div>
       )}
     </main>

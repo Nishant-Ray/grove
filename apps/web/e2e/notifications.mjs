@@ -28,7 +28,7 @@ try {
   await host.getByLabel('Listing availability').selectOption('available');
   await host.getByRole('button', { name: 'Save listing' }).click();
   await host.getByRole('button', { name: /Continue to dashboard/ }).click();
-  await host.getByText('Online: available devices can receive jobs').waitFor();
+  await host.getByText('No available desktop online', { exact: true }).waitFor();
   check('new host starts with no unread notifications', (await bell(host).getAttribute('aria-label')) === 'Notifications');
   let panel = await openPanel(host);
   check('empty state', (await panel.innerText()).includes("You're all caught up."));

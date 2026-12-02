@@ -28,8 +28,8 @@ try {
   await host.getByRole('button', { name: 'Save listing' }).click();
   await host.getByRole('button', { name: /Continue to dashboard/ }).click();
   await host.getByText('Job dashboard.').waitFor();
-  await host.getByText('Online: available devices can receive jobs').waitFor({ timeout: 10000 });
-  check('host dashboard shows online presence', true);
+  await host.getByText('No available desktop online', { exact: true }).waitFor({ timeout: 10000 });
+  check('unpaired listing leaves the dashboard desktop status offline', true);
   check('device listed with specs', await host.getByText('Ryzen 9 7950X · 64 GB RAM · NVIDIA RTX 4090 · Linux').isVisible());
 
   await host.getByRole('button', { name: 'Edit', exact: true }).click();
@@ -40,6 +40,9 @@ try {
 
   const secret = Math.floor(Date.now() / 1000) + '.' + randomBytes(32).toString('hex');
   pairDesktop('Hana', secret);
+  await host.reload();
+  await host.getByText('Available desktop online', { exact: true }).waitFor();
+  await host.getByText(/^Desktop . online$/).waitFor();
   await register(renter, 'Rae', /Rent compute/);
   grantCredits('Rae');
   await renter.getByRole('link', { name: 'Find a host' }).click();
@@ -107,8 +110,12 @@ try {
   await desktop('begin', offer.id, attempt);
   check('desktop approval starts a manually accepted job',
     sql("select status from compute_jobs where name='Manual workload'") === 'running');
+  sql("update host_installations set last_seen=now()-interval '2 minutes'");
+  await host.getByText(/^Desktop . offline$/).waitFor();
+  await host.getByText('No available desktop online', { exact: true }).waitFor();
+  check('dashboard and device card both go offline when the desktop heartbeat expires', true);
 } catch (error) {
-  check('suite ran to the end', false, error.message.split('\n')[0]);
+  check('suite ran to the end', false, error.message);
 } finally {
   await browser.close();
 }

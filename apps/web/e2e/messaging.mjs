@@ -13,7 +13,7 @@ try {
   await register(host, 'Hana', /Host a device/);
   await addDevice(host, { name: 'Lab 4070', gpu: 'rtx-4070', acceptance: 'manual' });
   await host.getByRole('button', { name: /Continue to dashboard/ }).click();
-  await host.getByText('Online: available devices can receive jobs').waitFor();
+  await host.getByText('No available desktop online', { exact: true }).waitFor();
 
   await register(renter, 'Rae', /Rent compute/);
   grantCredits('Rae');

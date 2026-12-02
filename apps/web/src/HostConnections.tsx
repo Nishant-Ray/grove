@@ -21,6 +21,7 @@ type Host = {
 
 export function useHostConnections(enabled: boolean) {
   const [hosts, setHosts] = useState<Host[]>([]);
+  const [loaded, setLoaded] = useState(false);
   const [error, setError] = useState('');
   const [revision, refresh] = useState(0);
   useEffect(() => {
@@ -32,6 +33,7 @@ export function useHostConnections(enabled: boolean) {
         const rows = await api<Host[]>('/hosts');
         if (active) {
           setHosts(rows);
+          setLoaded(true);
           setError('');
         }
       } catch {
@@ -56,7 +58,7 @@ export function useHostConnections(enabled: boolean) {
       setError(err instanceof Error ? err.message : 'Could not unlink this desktop.');
     }
   }
-  return { hosts, error, unlink };
+  return { hosts, loaded, error, unlink };
 }
 
 export function HostConnection({ host, unlink }: { host: Host; unlink: () => void }) {
