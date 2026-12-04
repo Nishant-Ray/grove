@@ -20,7 +20,7 @@ function renderHost(next) {
     if (!connected) guidance = 'Waiting for a connection to Grove.';
     else if (online) guidance = 'Grove can see this desktop is available.';
     else if (!ready) guidance = 'Start Docker with Linux containers and cgroup v2.';
-    else if (['preparing', 'running'].includes(state)) guidance = 'Checking this computer before hosting…';
+    else if (['preparing', 'running'].includes(state)) guidance = 'Checking this computer before hosting.';
     else if (state === 'failed' || state === 'offline') guidance = 'Could not verify this computer. Check Docker and try again.';
     else if (!verified) guidance = 'Going online will check that this computer is ready to host.';
     else guidance = 'Choose your sharing limits, then go online.';
