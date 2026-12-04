@@ -9,13 +9,23 @@ const { hosting } = require('./hosting.cjs');
 let host;
 let window;
 let agent;
+let onlineAfterCheck = false;
 let quitting = false;
 let shutdownFinished = false;
 let snapshot = { state: 'starting', detail: '' };
 
 function update(state, detail = '') {
   snapshot = { state, detail };
-  if (state === 'completed') host?.verify(true);
+  if (state === 'completed') {
+    host?.verify(true);
+    if (onlineAfterCheck) host?.toggle(true);
+  }
+  if (['completed', 'failed', 'offline', 'stopped'].includes(state)) onlineAfterCheck = false;
+  if (state === 'ready' && onlineAfterCheck) {
+    update('preparing');
+    send('run');
+    return;
+  }
   if (['offline', 'failed'].includes(state)) host?.verify(false);
   if (window && !window.isDestroyed()) window.webContents.send('runner:state', snapshot);
 }
@@ -126,9 +136,26 @@ if (!app.requestSingleInstanceLock()) {
     ipcMain.handle('host:state', () => host.view());
     ipcMain.handle('host:pair', () => host.pair());
     ipcMain.handle('host:limits', (_, limits) => host.limits(limits));
-    ipcMain.handle('host:online', (_, enabled) => host.toggle(enabled));
+    ipcMain.handle('host:logout', () => {
+      onlineAfterCheck = false;
+      return host.logout();
+    });
+    ipcMain.handle('host:online', (_, enabled) => {
+      const current = host.view();
+      if (!enabled || current.verified) return host.toggle(enabled);
+      if (!current.device || !current.connected || host.work.busy()) return;
+      onlineAfterCheck = true;
+      if (snapshot.state === 'offline' && !agent) return startAgent();
+      if (['ready', 'failed', 'stopped', 'completed'].includes(snapshot.state)) {
+        update('preparing');
+        send('run');
+      }
+    });
     createWindow();
-    powerMonitor.on('resume', () => host.wake());
+    powerMonitor.on('resume', () => {
+      onlineAfterCheck = false;
+      host.wake();
+    });
     host.start();
     startAgent();
   });

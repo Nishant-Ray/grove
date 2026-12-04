@@ -1,39 +1,8 @@
-const action = document.querySelector('#action');
-const save = document.querySelector('#save');
-const detail = document.querySelector('#detail');
 let state = 'starting';
-const labels = {
-  starting: ['Connecting', 'Connecting…'],
-  ready: ['Idle', 'Run test job'],
-  preparing: ['Preparing', 'Stop job'],
-  running: ['Running', 'Stop job'],
-  stopping: ['Stopping', 'Stopping…'],
-  completed: ['Completed', 'Run again'],
-  failed: ['Failed', 'Retry test'],
-  stopped: ['Stopped', 'Run again'],
-  offline: ['Agent offline', 'Reconnect'],
-};
-
 function render(snapshot) {
   state = snapshot.state;
-  document.body.dataset.state = state;
-  document.querySelector('#status').textContent = labels[state][0];
-  action.textContent = labels[state][1];
-  action.disabled = !!hostState?.task || ['starting', 'stopping'].includes(state);
-  save.hidden = state !== 'completed';
-  detail.textContent = snapshot.detail;
+  if (hostState) renderHost(hostState);
 }
-
-action.onclick = () =>
-  ['preparing', 'running'].includes(state) ? window.runner.stop() : window.runner.run();
-save.onclick = async () => {
-  try {
-    await window.runner.save();
-  } catch {
-    detail.textContent = 'Could not save the file. Choose another location.';
-  }
-};
-
 const byId = (id) => document.getElementById(id);
 let hostState;
 let savedLimits;
@@ -51,7 +20,9 @@ function renderHost(next) {
     if (!connected) guidance = 'Waiting for a connection to Grove.';
     else if (online) guidance = 'Grove can see this desktop is available.';
     else if (!ready) guidance = 'Start Docker with Linux containers and cgroup v2.';
-    else if (!verified) guidance = 'Run the checksum test below to enable hosting.';
+    else if (['preparing', 'running'].includes(state)) guidance = 'Checking this computer before hosting�';
+    else if (state === 'failed' || state === 'offline') guidance = 'Could not verify this computer. Check Docker and try again.';
+    else if (!verified) guidance = 'Going online will check that this computer is ready to host.';
     else guidance = 'Choose your sharing limits, then go online.';
   }
   byId('presence').textContent = presence;
@@ -59,6 +30,8 @@ function renderHost(next) {
   byId('guidance').textContent = guidance;
   byId('code').textContent = code ? code.slice(0, 4) + ' ' + code.slice(4) : '';
   byId('code').hidden = !pending;
+  byId('logout').hidden = !device && !pending;
+  byId('logout').disabled = working || !!next.task;
   byId('pair').hidden = !!device;
   byId('pair').disabled = working;
   byId('pair').textContent = pending ? 'Open browser again' : 'Pair in browser';
@@ -68,7 +41,7 @@ function renderHost(next) {
     working ||
     (!online &&
       (!connected ||
-        !verified ||
+        ['starting', 'preparing', 'running', 'stopping'].includes(state) ||
         !ready ||
         limits.cpus > caps.cpus ||
         limits.memory_mib > caps.memory_mib));
@@ -93,7 +66,7 @@ function renderHost(next) {
       : '';
   byId('notice').textContent = message;
   renderOffers(next);
-  action.disabled = !!next.task || ['starting', 'stopping'].includes(state);
+
 }
 
 async function act(work) {
@@ -107,6 +80,7 @@ async function act(work) {
     renderHost(await window.hosting.state());
   }
 }
+byId('logout').onclick = () => act(() => window.hosting.logout());
 byId('pair').onclick = () => act(() => window.hosting.pair());
 byId('toggle').onclick = () => act(() => window.hosting.online(!hostState.online));
 byId('limits').onsubmit = (event) => {

@@ -13,6 +13,7 @@ contextBridge.exposeInMainWorld('hosting', {
   accept: (id) => ipcRenderer.invoke('host:accept', id),
   decline: (id) => ipcRenderer.invoke('host:decline', id),
   stopJob: () => ipcRenderer.invoke('host:stopJob'),
+  logout: () => ipcRenderer.invoke('host:logout'),
   pair: () => ipcRenderer.invoke('host:pair'),
   limits: (limits) => ipcRenderer.invoke('host:limits', limits),
   online: (enabled) => ipcRenderer.invoke('host:online', enabled),
