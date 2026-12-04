@@ -216,6 +216,13 @@ function hosting(directory, executable, publish, runnerIdle) {
         if (record?.device) await work.restore();
         await sync();
       }).catch(fail),
+    logout: () =>
+      enqueue(async () => {
+        if (work.busy()) throw new Error('Finish the current job before logging out.');
+        online = verified = false;
+        if (record?.device) await sync();
+        await clear('Logged out of this desktop.');
+      }).catch(fail),
     pair: () =>
       enqueue(async () => {
         if (!record) await loadRecord();

@@ -241,7 +241,6 @@ export default function NewJob() {
           Or a public Python script or notebook link
           <input name="code_link" type="url" maxLength={2000} placeholder="https://example.com/workload.py" />
         </label>
-        <p className="fine-print">Choose one workload. Jobs run in a CPU-only Python container with 1 CPU and 256 MiB RAM.</p>
         <label className="consent">
           <input type="checkbox" name="green_only" /> Only show hosts on renewable energy
         </label>

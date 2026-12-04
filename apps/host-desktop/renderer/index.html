@@ -14,7 +14,7 @@
   <body>
     <header>
       <div class="brand"><img alt="" src="grove.svg" />grove</div>
-      <span>Host desktop</span>
+      <button id="logout" class="secondary" hidden>Log out</button>
     </header>
     <main>
       <h1>Your host<span>.</span></h1>
@@ -38,35 +38,6 @@
         <h2 id="requests-title">Job requests</h2>
         <div id="offers"></div>
         <p id="job-message" role="status"></p>
-      </section>
-      <section aria-labelledby="job-title">
-        <div class="field">
-          <div class="circuit" aria-hidden="true"><i></i><b>G</b><i></i></div>
-          <span id="status" role="status">Connecting</span>
-        </div>
-        <div class="body">
-          <h2 id="job-title">Checksum test</h2>
-          <p>Hash an 8 MiB sample inside a temporary Linux container.</p>
-          <dl>
-            <div>
-              <dt>CPU limit</dt>
-              <dd>2 cores</dd>
-            </div>
-            <div>
-              <dt>Memory limit</dt>
-              <dd>2 GiB</dd>
-            </div>
-            <div>
-              <dt>Time limit</dt>
-              <dd>15 min</dd>
-            </div>
-          </dl>
-          <div class="actions">
-            <button id="action" disabled>Connecting…</button
-            ><button id="save" hidden>Save result</button>
-          </div>
-          <p id="detail" aria-live="polite"></p>
-        </div>
       </section>
     </main>
   </body>
